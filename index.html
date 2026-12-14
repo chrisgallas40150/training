@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Séances</title>
+<meta name="theme-color" content="#0c0c11">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Séances">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2eee2,#0c0c11);--ink:light-dark(#0c0c11,#f2eee2);--mut:light-dark(#5f5b55,#a29d94);--line:light-dark(#dcd5c3,#2a292d);--pan:light-dark(#e9e3d3,#19181d);--deep:#0c0c11;--acc:#5584e0;--acc2:#89aff9;--cream:#f2eee2}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--pan);padding:0 16px;font-weight:600}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
+[hidden]{display:none!important}
+.fig{display:block;width:100%;height:auto;color:var(--ink);fill:none;stroke-linecap:round;stroke-linejoin:round}.fig .far{opacity:.38}.fig .hd{fill:currentColor;stroke:none}.fig .gr{stroke:var(--line);stroke-width:2}.fig .pr{stroke:currentColor;opacity:.3;stroke-width:3}
+.anim .a1{animation:sw 1.4s steps(1) infinite}.anim .a0{animation:sw 1.4s steps(1) -.7s infinite}@keyframes sw{0%{opacity:1}50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.anim .a1{display:none}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:#0c0c11 url(img/bandeau.jpg) 70% 55%/cover;color:var(--cream);padding-top:max(20px,env(safe-area-inset-top,0px))}
+header .top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;padding-bottom:18px}
+header h1{font-size:clamp(34px,6vw,52px);font-weight:800}
+header .stats{display:flex;gap:10px}header .stats>div{background:#0c0c11d9;padding:8px 14px;border-radius:12px}
+header .stats b{display:block;font:800 30px/1 "Barlow Condensed",sans-serif;color:var(--acc2)}
+header .stats span{font-size:14px;color:#cfcabe}
+nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+nav button{background:#0c0c11b3;border:0;border-radius:10px 10px 0 0;color:#cfcabe;font-size:17px;flex:none;padding:0 14px}
+@media(max-width:480px){nav button{font-size:15px;padding:0 9px}}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+#resume{background:var(--acc);color:#fff}
+#resume .wrap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding-block:10px}
+#resume button{background:#fff;color:#111;border:0}
+#resume .ghost{background:transparent;color:#fff;border:1px solid #fff8}
+#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;max-width:90vw}
+</style>
+<header>
+ <div class="wrap top">
+  <h1>Banque de séances</h1>
+  <div class="stats"><div><b id="stWeek">0</b><span>séances cette semaine</span></div><div><b id="stTime">0'</b><span>de travail cette semaine</span></div></div>
+ </div>
+ <div class="wrap"><nav role="tablist" id="tabs"><button role="tab" data-tab="bank" aria-selected="true">Séances</button><button role="tab" data-tab="moves" aria-selected="false">Mouvements</button><button role="tab" data-tab="build" aria-selected="false">Construire</button><button role="tab" data-tab="moi" aria-selected="false">Moi</button></nav></div>
+</header>
+<div id="resume" hidden><div class="wrap"><span id="resumeTxt"></span><button id="resumeGo">Reprendre</button><button id="resumeDrop" class="ghost">Abandonner</button></div></div>
+<div id="toast" hidden role="status"></div>
+
+<style>
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:20px 10px}
+.frow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}.flab{font-size:14px;font-weight:600;color:var(--mut);margin-right:4px}
+.frow .search{margin-left:0;max-width:420px}
+@media(max-width:600px){.frow{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.frow>*{flex:none}.frow .search{flex:1 1 auto;max-width:none}}
+.chip{border-radius:999px;background:transparent}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.search{min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--pan);padding:0 16px;font-size:16px;flex:1 1 180px;max-width:280px;margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;padding-bottom:28px}
+.card{display:flex;flex-direction:column;gap:10px;padding:16px 18px 10px;min-height:170px;background:var(--pan);border:1px solid var(--line);border-radius:16px}
+.card .open{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:10px;flex:1}.card .open:focus-visible{outline:3px solid var(--acc);outline-offset:4px;border-radius:8px}
+.by{font-size:14px;color:var(--mut)}
+.ic{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;background:transparent;border:0;color:var(--mut);font-weight:700}.ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}.ic[aria-pressed=true]{color:var(--acc)}.ic[aria-pressed=true] svg{fill:currentColor}
+.acts{display:flex;gap:2px}
+.card:hover{border-color:var(--mut)}
+.card h3{font-size:28px;font-weight:700}
+.card .meta{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--mut);font-size:15px}
+.card .strip{display:flex;gap:4px;height:46px}.card .strip svg{width:46px;flex:none}
+.card .foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;color:var(--t,#fff);background:var(--c,#555);border:1px solid #8888;width:max-content}
+.rec{font-size:14px;color:var(--mut)}.rec b{color:var(--ink)}
+.note{font-size:13px;color:var(--mut);padding-bottom:28px}
+</style>
+<main id="bank" class="wrap">
+ <div class="filters" id="filters"></div>
+ <div class="grid" id="grid"></div>
+ <p class="note">Les séances de base sont proposées par l'appli ; les autres sont créées par les membres. Charges Hyrox : catégorie Open homme.</p>
+</main>
+
+<style>
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:12px;padding-bottom:36px}
+.mv{display:flex;flex-direction:column;gap:6px;text-align:left;padding:12px 14px 14px;background:var(--pan);border:1px solid var(--line);border-radius:16px;font-weight:400}
+.mv .pic{background:var(--bg);border-radius:10px;padding:4px 8px}
+.mv h3{font-size:22px;font-weight:700}
+.mv span{font-size:14px;color:var(--mut)}
+</style>
+<section id="moves" class="wrap" hidden>
+ <div class="filters" id="mfilters"></div>
+ <div class="mgrid" id="mgrid"></div>
+</section>
+
+<style>
+#build{padding-block:20px 48px;max-width:860px}
+.bf{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
+.bf label,.blab{display:block;font-size:14px;font-weight:600;color:var(--mut);margin-bottom:4px}
+.inp{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--pan);padding:0 12px;font-size:16px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.brow{display:grid;grid-template-columns:56px minmax(0,1fr) 76px 78px auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.brow .pic{width:56px;height:56px;border-radius:10px;background:var(--pan);display:grid;place-items:center;font-weight:800;font-family:"Barlow Condensed",sans-serif;color:var(--mut)}
+.brow b{display:block;font-size:17px}.brow small{color:var(--mut);font-size:13px}
+.brow .inp{padding:0 8px;text-align:center}
+.brow .ops{display:flex;gap:2px}.brow .ops button{min-width:40px;padding:0 6px;background:transparent;border-color:transparent;font-size:18px}
+@media(max-width:560px){.brow{grid-template-columns:48px minmax(0,1fr) 64px 70px}.brow .pic{width:48px;height:48px}.brow .ops{grid-column:2/-1;justify-content:flex-end}.bf{grid-template-columns:1fr}}
+.adds{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.adds button:first-child{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bsum{font:700 22px/1.2 "Barlow Condensed",sans-serif;margin:18px 0 10px}
+.bact{display:flex;flex-wrap:wrap;gap:10px}
+.bact .go2{background:var(--acc);border:0;color:#fff;min-height:52px;font-size:18px;padding:0 22px}
+.bempty{padding:26px 18px;border:2px dashed var(--line);border-radius:16px;color:var(--mut);text-align:center}
+</style>
+<section id="build" class="wrap" hidden>
+ <h2 style="font-size:36px;margin-bottom:14px" id="bHead">Construire un entraînement</h2>
+ <div class="bf"><div><label for="bName">Nom</label><input class="inp" id="bName" maxlength="80" placeholder="Ma séance du mardi"></div><div><label for="bRounds">Nombre de tours</label><input class="inp" id="bRounds" type="number" min="1" max="30" value="3" inputmode="numeric"></div></div>
+ <div style="margin-bottom:12px"><label class="blab" for="bDesc">Description (facultatif)</label><input class="inp" id="bDesc" maxlength="200" placeholder="Objectif, consignes, allure…"></div>
+ <span class="blab">Catégorie</span>
+ <div class="seg" id="bCat"></div>
+ <span class="blab">Format</span>
+ <div class="seg" id="bFmt"></div>
+ <div id="bList"></div>
+ <div class="adds"><button id="bAddMv">Ajouter un mouvement</button><button id="bAddRun">Ajouter de la course</button><button id="bAddRest">Ajouter un repos</button></div>
+ <div class="bsum" id="bSum"></div>
+ <div class="bact"><button class="go2" id="bLaunch">Lancer</button><button id="bSave">Publier dans la banque</button><button id="bClear">Vider</button></div>
+</section>
+
+<style>
+#hist{padding-block:20px 40px}
+.week{display:flex;align-items:flex-end;gap:6px;height:120px;margin:8px 0 28px;border-bottom:1px solid var(--line)}
+.week div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%;font-size:13px;color:var(--mut)}
+.week i{display:block;width:100%;max-width:56px;background:var(--mut);border-radius:6px 6px 0 0;min-height:2px}
+.week .now i{background:var(--acc)}
+.hrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.hrow h3{font-size:22px;font-weight:700}
+.hrow .d{color:var(--mut);font-size:14px}
+.hrow .t{font:700 26px/1 "Barlow Condensed",sans-serif}
+.x{min-height:44px;padding:0 12px;background:transparent;font-size:14px;color:var(--mut)}
+.empty{padding:40px 0;color:var(--mut);max-width:60ch}
+.empty h2{font-size:32px;color:var(--ink);margin-bottom:8px}
+</style>
+<style>
+#moi{padding-block:20px 48px}
+.me{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:8px}
+.me>div{flex:1 1 220px}
+#moi h2.sec{font-size:30px;margin:30px 0 12px}
+#moi .grid{padding-bottom:0}
+</style>
+<section id="moi" class="wrap" hidden>
+ <div class="me"><div><label class="blab" for="mePseudo">Pseudo (visible par les autres)</label><input class="inp" id="mePseudo" maxlength="30"></div><button id="meSave">Enregistrer</button><button id="meOut">Se déconnecter</button></div>
+ <span class="blab" style="margin-top:12px">Mon matériel (sert au filtre « Mon matériel »)</span>
+ <div class="seg" id="meEq"></div>
+ <h2 class="sec">Mes favoris</h2>
+ <div class="grid" id="favGrid"></div>
+ <h2 class="sec">Mes séances publiées</h2>
+ <div class="grid" id="mineGrid"></div>
+ <h2 class="sec">Mon volume des 8 dernières semaines</h2>
+ <div class="week" id="weekBars"></div>
+ <h2 class="sec">Mon historique</h2>
+ <div id="histList"><p class="empty">Chargement de l'historique…</p></div>
+</section>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:10;background:#0008;display:flex;justify-content:center;align-items:flex-end}
+.sheet>div{background:var(--bg);width:min(760px,100%);max-height:94%;overflow:auto;border-radius:20px 20px 0 0;padding:20px max(18px,4vw) max(22px,env(safe-area-inset-bottom,0px))}
+@media(min-width:780px){.sheet{align-items:center}.sheet>div{border-radius:20px}}
+.sh-top{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.sheet h2{font-size:clamp(32px,6vw,44px);font-weight:800;margin:6px 0 8px}
+.sheet .desc{color:var(--mut);margin:0 0 14px}
+.vars{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.blk{border-top:2px solid var(--ink);padding:12px 0 6px}
+.blk h4{margin:0 0 6px;font:700 20px/1.1 "Barlow Condensed",sans-serif;display:flex;justify-content:space-between;gap:8px}
+.blk h4 span{color:var(--mut);font-weight:600}
+.blk ul{list-style:none;margin:0;padding:0}
+.blk li{display:grid;grid-template-columns:44px 68px minmax(0,1fr);gap:10px;align-items:center;padding:3px 0;font-size:17px}
+.blk li svg{width:44px}
+.blk li b{font:700 20px/1.2 "Barlow Condensed",sans-serif;text-align:right}
+.blk li.r{color:var(--mut)}
+.go{width:100%;min-height:56px;margin-top:18px;background:var(--acc);border:0;color:#fff;font-size:20px;border-radius:14px}
+.dops{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.mvbig{max-width:420px;margin:0 auto 8px;background:var(--pan);border-radius:16px;padding:10px}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:8px;margin-top:10px}
+.pick button{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:8px;font-weight:600;text-align:left;font-size:15px;min-height:0}
+.pick button svg{background:var(--bg);border-radius:8px}
+</style>
+<div id="detail" class="sheet" hidden><div role="dialog" aria-modal="true" aria-labelledby="dTitle">
+ <div class="sh-top"><span id="dTag"></span><span class="acts" id="dActs"></span><button class="close">Fermer</button></div>
+ <div class="by" id="dBy"></div>
+ <h2 id="dTitle"></h2>
+ <p class="desc" id="dDesc"></p>
+ <div class="vars" id="dVars"></div>
+ <div id="dBlocs"></div>
+ <button class="go" id="dGo">Lancer la séance</button>
+ <div class="dops" id="dOps"></div>
+</div></div>
+<div id="mdetail" class="sheet" hidden><div role="dialog" aria-modal="true" aria-labelledby="mTitle">
+ <div class="sh-top"><span id="mTag"></span><button class="close">Fermer</button></div>
+ <h2 id="mTitle"></h2>
+ <div class="mvbig" id="mFig"></div>
+ <p class="desc" id="mTip"></p>
+ <button class="go" id="mAdd">Ajouter à mon entraînement</button>
+</div></div>
+<div id="picker" class="sheet" hidden><div role="dialog" aria-modal="true" aria-label="Choisir des mouvements">
+ <div class="sh-top"><h2 style="font-size:30px;margin:0">Ajouter des mouvements</h2><button class="close">Terminé</button></div>
+ <div class="filters" id="pfilters" style="padding-top:12px"></div>
+ <div class="pick" id="pgrid"></div>
+</div></div>
+
+<style>
+#play{position:fixed;inset:0;z-index:20;background:#0c0c11 url(img/fond.jpg) center/cover;color:var(--cream);overflow:auto;padding:max(12px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+#play .in{max-width:640px;margin:0 auto}
+.ptop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;text-align:center}
+.ptop button{background:#ffffff18;border-color:#ffffff30;color:#fff}
+#pTitle{font-size:15px;color:#cfcabe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pClock{font:800 54px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.pbar{height:6px;background:#ffffff22;border-radius:3px;margin:12px 0 16px;overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.cur{background:var(--acc);border-radius:20px;padding:16px 20px 20px;min-height:200px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,40%);gap:10px;align-items:center}
+.cur.rest{background:#232224}
+#pFig .fig{color:var(--cream)}#pFig .fig .gr{stroke:#ffffff40}
+#pGrp{font-size:16px;font-weight:600;opacity:.9}
+#pQ{font:800 clamp(60px,16vw,100px)/.95 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+#pEx{font:700 clamp(24px,6vw,34px)/1.05 "Barlow Condensed",sans-serif}
+#pCd{font:700 22px/1.2 "Barlow Condensed",sans-serif;margin-top:8px;font-variant-numeric:tabular-nums}
+#pNext{color:#cfcabe;font-size:15px;margin:10px 4px 0}
+.pact{display:grid;grid-template-columns:1fr 2fr 1fr;gap:10px;margin:14px 0 18px}
+.pact button{background:#ffffff18;border-color:#ffffff30;color:#fff;min-height:56px}
+.pact .big{background:var(--cream);color:#0c0c11;border:0;font-size:22px;font-family:"Barlow Condensed",sans-serif;font-weight:800}
+#pList{list-style:none;margin:0;padding:0}
+#pList li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid #ffffff1c;color:#cfcabe}
+#pList li .n{width:30px;height:30px;border-radius:50%;border:2px solid #ffffff55;display:grid;place-items:center;font-size:13px;font-weight:700}
+#pList li.done{color:#fff}
+#pList li.done .n{background:var(--acc);border-color:var(--acc)}
+#pList li.skip .n{background:#ffffff33;border-color:transparent}
+#pList li.now{color:#fff;font-weight:700}
+#pList li.now .n{border-color:var(--acc2);color:var(--acc2)}
+#pList li .g{display:block;font-size:12px;font-weight:500;color:#a29d94}
+#pList li .s{font-variant-numeric:tabular-nums;font-size:15px}
+.paused #pClock{opacity:.5}
+#pEnd h2{font-size:44px;font-weight:800;margin:8px 0 2px}
+#pEnd .tot{font:800 76px/1 "Barlow Condensed",sans-serif;color:var(--acc2);font-variant-numeric:tabular-nums}
+.splits{margin:16px 0}
+.splits div{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:4px 10px;align-items:center;font-size:14px;padding:3px 0}
+.splits i{display:block;height:8px;border-radius:4px;background:var(--acc);grid-column:1/-1}
+.splits span:last-of-type{text-align:right;font-variant-numeric:tabular-nums}
+#pEnd label{display:block;font-weight:600;margin-top:14px}
+#pRpe{width:100%;accent-color:var(--acc);min-height:44px}
+#pNote{width:100%;min-height:80px;border-radius:12px;border:1px solid #ffffff40;background:#ffffff12;padding:10px;font-size:16px}
+#pEnd .row{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:16px}
+#pEnd .row button{min-height:56px;background:#ffffff18;color:#fff;border-color:#ffffff30}
+#pEnd .row .big{background:var(--acc);border:0;font-size:20px}
+</style>
+<style>
+#login{position:fixed;inset:0;z-index:30;background:#0c0c11 url(img/bandeau.jpg) 70% 50%/cover;color:var(--cream);display:flex;align-items:center;justify-content:center;padding:24px}
+#login form{background:#0c0c11ee;border-radius:20px;padding:26px 24px;width:min(420px,100%)}
+#login h1{font-size:44px;font-weight:800;margin-bottom:6px}
+#login p{color:#cfcabe;margin:0 0 16px}
+#login .inp{background:#19181d;border-color:#2a292d;color:var(--cream);margin-bottom:10px}
+#login button{width:100%;min-height:52px;background:var(--acc);border:0;color:#fff;font-size:18px}
+#login .lien{background:transparent;color:#cfcabe;font-size:15px;min-height:44px;margin-top:6px}
+#lErr{color:#ff9b8a;min-height:1.5em;margin:8px 0 0}
+#boot{position:fixed;inset:0;z-index:29;background:var(--bg);display:grid;place-items:center;color:var(--mut)}
+</style>
+<div id="boot">Chargement…</div>
+<div id="login" hidden><form id="lForm">
+ <h1>Séances</h1>
+ <div id="lStep1"><p>Connecte-toi avec ton adresse e-mail : tu recevras un code à 6 chiffres.</p>
+  <label class="blab" for="lEmail" style="color:#cfcabe">Adresse e-mail</label><input class="inp" id="lEmail" type="email" autocomplete="email" required><button id="lSend">Recevoir un code</button></div>
+ <div id="lStep2" hidden><p id="lSent"></p>
+  <label class="blab" for="lCode" style="color:#cfcabe">Code reçu par e-mail</label><input class="inp" id="lCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10"><button id="lVerify">Valider</button><button type="button" class="lien" id="lBack">Changer d'adresse</button></div>
+ <p id="lErr" role="alert"></p>
+</form></div>
+
+<section id="play" hidden><div class="in">
+ <div id="pRun">
+  <div class="ptop"><button id="pQuit">Quitter</button><div><div id="pTitle"></div><div id="pClock">00:00</div></div><button id="pPause">Pause</button></div>
+  <div class="pbar"><i id="pProg"></i></div>
+  <div class="cur" id="pCur"><div><div id="pGrp"></div><div id="pQ"></div><div id="pEx"></div><div id="pCd"></div></div><div id="pFig"></div></div>
+  <p id="pNext"></p>
+  <div class="pact"><button id="pPrev">Retour</button><button id="pDone" class="big">Fait</button><button id="pSkip">Passer</button></div>
+  <ol id="pList"></ol>
+ </div>
+ <div id="pEnd" hidden>
+  <h2>Séance terminée</h2>
+  <div id="pEndSub" style="color:#cfcabe"></div>
+  <div class="tot" id="pTot"></div>
+  <div class="splits" id="pSplits"></div>
+  <label for="pRpe">Ressenti (RPE) : <span id="pRpeV">7</span>/10</label>
+  <input type="range" id="pRpe" min="1" max="10" value="7">
+  <label for="pNote">Note</label>
+  <textarea id="pNote" placeholder="Sensations, variantes faites…"></textarea>
+  <div class="row"><button id="pDiscard">Ne pas garder</button><button id="pSave" class="big">Enregistrer</button></div>
+ </div>
+</div></section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
