@@ -53,7 +53,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 <header>
  <div class="wrap top">
   <h1>Banque de séances</h1>
-  <div class="stats"><div><b id="stWeek">0</b><span>séances cette semaine</span></div><div><b id="stTime">0'</b><span>de travail cette semaine</span></div></div>
+  <div class="stats"><div><b id="stWeek">0</b><span>séances</span></div><div><b id="stTime">0'</b><span>de travail</span></div></div>
  </div>
  <div class="wrap"><nav role="tablist" id="tabs"><button role="tab" data-tab="bank" aria-selected="true">Séances</button><button role="tab" data-tab="moves" aria-selected="false">Mouvements</button><button role="tab" data-tab="build" aria-selected="false">Construire</button><button role="tab" data-tab="moi" aria-selected="false">Moi</button></nav></div>
 </header>
@@ -156,7 +156,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 #moi .grid{padding-bottom:0}
 </style>
 <section id="moi" class="wrap" hidden>
- <div class="me"><div><label class="blab" for="mePseudo">Pseudo (visible par les autres)</label><input class="inp" id="mePseudo" maxlength="30"></div><button id="meSave">Enregistrer</button><button id="meOut">Se déconnecter</button></div>
+ <div class="me"><div><h2 id="meNom" style="font-size:40px"></h2><span class="by">Membre</span></div><button id="meOut">Se déconnecter</button></div>
  <span class="blab" style="margin-top:12px">Mon matériel (sert au filtre « Mon matériel »)</span>
  <div class="seg" id="meEq"></div>
  <h2 class="sec">Mes favoris</h2>

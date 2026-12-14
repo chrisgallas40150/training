@@ -84,7 +84,8 @@ create index if not exists historique_user_date on public.historique (user_id, f
 -- Les règles RLS ci-dessous limitent ensuite ce que chacun peut lire ou modifier.
 -- =========================================================
 grant usage on schema public to authenticated;
-grant select, update                 on public.profiles   to authenticated;
+grant select                         on public.profiles   to authenticated;
+grant update (materiel)              on public.profiles   to authenticated;
 grant select, insert, update, delete on public.seances    to authenticated;
 grant select, insert, delete         on public.pouces     to authenticated;
 grant select, insert, delete         on public.favoris    to authenticated;
@@ -99,7 +100,7 @@ alter table public.pouces     enable row level security;
 alter table public.favoris    enable row level security;
 alter table public.historique enable row level security;
 
--- Profils : tout le monde (connecté) voit les pseudos, chacun modifie le sien
+-- Profils : tout le monde (connecté) voit les pseudos ; chacun ne modifie que son matériel (le pseudo est verrouillé)
 drop policy if exists "profils lisibles" on public.profiles;
 create policy "profils lisibles" on public.profiles for select to authenticated using (true);
 drop policy if exists "profil modifiable par soi" on public.profiles;

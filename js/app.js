@@ -1,4 +1,4 @@
-/* Appli Séances : interface + connexion Supabase — version 1.3 */
+/* Appli Séances : interface + connexion Supabase — version 1.4 */
 {
 const $=s=>document.querySelector(s);
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -288,7 +288,7 @@ let TMP=null;
 
 /* ---------- page Moi ---------- */
 function renderMoi(){
- $('#mePseudo').value=PROFILE.pseudo;
+ $('#meNom').textContent=PROFILE.pseudo;
  $('#meEq').innerHTML=Object.entries(EQ).map(([k,n])=>`<button class="chip" data-me="${k}" aria-pressed="${PROFILE.materiel.includes(k)}">${n}</button>`).join('');
  renderMoiGrids();renderHist();
 }
@@ -297,12 +297,6 @@ function renderMoiGrids(){
  $('#favGrid').innerHTML=fav.map(card).join('')||'<p class="empty">Touche le cœur d\'une séance pour la retrouver ici.</p>';
  $('#mineGrid').innerHTML=mine.map(card).join('')||'<p class="empty">Les séances que tu publies depuis « Construire » apparaissent ici et dans la banque.</p>';
 }
-$('#meSave').addEventListener('click',async()=>{
- const p=$('#mePseudo').value.trim().slice(0,30);if(!p)return toast('Choisis un pseudo');
- const {error}=await sb.from('profiles').update({pseudo:p}).eq('id',ME.id);
- if(error)return toast('Enregistrement impossible');
- PROFILE.pseudo=p;await loadSeances();renderAll();renderMoiGrids();toast('Pseudo enregistré');
-});
 $('#meEq').addEventListener('click',async e=>{
  const b=e.target.closest('[data-me]');if(!b)return;const k=b.dataset.me,old=PROFILE.materiel;
  PROFILE.materiel=old.includes(k)?old.filter(x=>x!==k):[...old,k];renderMoi();renderBank();
