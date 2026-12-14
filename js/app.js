@@ -1,4 +1,4 @@
-/* Appli Séances : interface + connexion Supabase — version 1.4 */
+/* Appli Séances : interface + connexion Supabase — version 1.5 */
 {
 const $=s=>document.querySelector(s);
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -16,7 +16,7 @@ let ME=null,PROFILE={pseudo:'',materiel:[]},SEANCES=[],POUCES=new Map(),MESPOUCE
 function rowToSeance(r){
  try{
   const c=r.contenu||{};
-  const s={id:String(r.id),auteur_id:r.auteur_id||null,auteur:r.auteur?.pseudo||'',titre:String(r.titre||''),cat:r.categorie,created:Date.parse(r.created_at)||0,
+  const s={id:String(r.id),num:Number.isInteger(r.numero)?r.numero:null,auteur_id:r.auteur_id||null,auteur:r.auteur?.pseudo||'',titre:String(r.titre||''),cat:r.categorie,created:Date.parse(r.created_at)||0,
    format:c.format||'',duree:c.duree||'',wu:c.wu||'',mat:c.mat||'',desc:c.desc||'',eq:Array.isArray(c.eq)?c.eq:[],build:c.build||null,variantes:c.variantes};
   if(!Array.isArray(s.variantes)||!s.variantes.length)return null;
   expand(s,0);return s;
@@ -26,7 +26,7 @@ const rowToH=r=>({id:r.id,sid:r.seance_id,titre:r.titre,variante:r.variante,cat:
 
 async function loadSeances(){
  const [s,p,u]=await Promise.all([
-  sb.from('seances').select('id,auteur_id,titre,categorie,contenu,created_at'),
+  sb.from('seances').select('id,numero,auteur_id,titre,categorie,contenu,created_at'),
   sb.from('pouces').select('user_id,seance_id'),
   sb.from('profiles').select('id,pseudo')]);
  if(s.error)throw s.error;if(p.error)throw p.error;if(u.error)throw u.error;
@@ -85,6 +85,8 @@ $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');i
 
 /* ---------- banque ---------- */
 const byId=id=>SEANCES.find(s=>s.id===id);
+const numTxt=n=>'#'+String(n).padStart(3,'0');
+const numTag=s=>s.num?`<span class="num">${numTxt(s.num)}</span>`:'';
 let cat='tout',query='';
 function best(sid,vn){let b=null;for(const h of H||[])if(h.sid===sid&&h.variante===vn&&h.temps&&(!b||h.temps<b))b=h.temps;return b}
 function chips(cur,list,attr){return list.map(([k,n])=>`<button class="chip" ${attr}="${esc(k)}" aria-pressed="${k===cur}">${esc(n)}</button>`).join('')}
@@ -103,20 +105,20 @@ function renderFilters(){
  +`<div class="frow"><span class="flab">Matériel dispo</span>${[['tout','Peu importe'],['mien','Mon matériel'],['rien','Aucun'],...Object.entries(EQ)].map(([k,n])=>`<button class="chip" data-eq="${k}" aria-pressed="${pe(k)}">${n}</button>`).join('')}</div>`
  +`<div class="frow"><span class="flab">Course</span>${chips(runF,[['tous','Avec ou sans'],['avec','Avec course'],['sans','Sans course']],'data-run')}</div>`
  +`<div class="frow"><span class="flab">Séances</span>${chips(srcF,[['toutes','Toutes'],['base','De base'],['membres','Des membres'],['miennes','Les miennes']],'data-src')}<span class="flab" style="margin-left:8px">Tri</span>${chips(sortF,[['recentes','Récentes'],['pouces','Plus appréciées']],'data-sort')}</div>`
- +`<div class="frow"><input id="q" class="search" type="search" placeholder="Chercher un exercice…" aria-label="Chercher une séance" value="${esc(query)}"></div>`;
+ +`<div class="frow"><input id="q" class="search" type="search" placeholder="Chercher un exercice ou un n° (#012)…" aria-label="Chercher une séance" value="${esc(query)}"></div>`;
 }
 function card(s){
  const[cn,cc,ct]=CATS[s.cat]||['Autre','#232224'],st=expand(s,0);
  const mv=[...new Set(s.variantes[0].blocs.flatMap(b=>b.etapes).map(x=>x.k==='run'?'course':x.ex).filter(x=>MV[x]))].slice(0,5);
  const b=best(s.id,s.variantes[0].nom),np=POUCES.get(s.id)||0;
- return `<div class="card"><button class="open" data-id="${esc(s.id)}"><span class="tag" style="--c:${cc};--t:${ct||'#fff'}">${cn}</span><h3>${esc(s.titre)}</h3>${s.auteur_id?`<span class="by">par ${esc(s.auteur||'un membre')}</span>`:''}<div class="meta"><span>${esc(s.format)}</span>${s.duree?`<span>${esc(s.duree)}</span>`:''}<span>${st.length} étapes</span><span>${needs(s).map(k=>EQ[k]).join(', ')||'Sans matériel'}${hasRun(s)?' · avec course':''}</span></div>${mv.length?`<div class="strip">${mv.map(m=>fig(m,'one')).join('')}</div>`:''}</button><div class="foot"><span class="rec">${b?`Record <b>${clock(b)}</b>`:'Pas encore faite'}</span><span class="acts">${acts(s.id,np)}</span></div></div>`;
+ return `<div class="card"><button class="open" data-id="${esc(s.id)}"><span class="tag" style="--c:${cc};--t:${ct||'#fff'}">${cn}</span><h3>${numTag(s)}${esc(s.titre)}</h3>${s.auteur_id?`<span class="by">par ${esc(s.auteur||'un membre')}</span>`:''}<div class="meta"><span>${esc(s.format)}</span>${s.duree?`<span>${esc(s.duree)}</span>`:''}<span>${st.length} étapes</span><span>${needs(s).map(k=>EQ[k]).join(', ')||'Sans matériel'}${hasRun(s)?' · avec course':''}</span></div>${mv.length?`<div class="strip">${mv.map(m=>fig(m,'one')).join('')}</div>`:''}</button><div class="foot"><span class="rec">${b?`Record <b>${clock(b)}</b>`:'Pas encore faite'}</span><span class="acts">${acts(s.id,np)}</span></div></div>`;
 }
 const acts=(id,np)=>`<button class="ic" data-pouce="${esc(id)}" aria-pressed="${MESPOUCES.has(id)}" aria-label="J'aime">${ICON.pouce}<span>${np}</span></button><button class="ic" data-fav="${esc(id)}" aria-pressed="${FAV.has(id)}" aria-label="Favori">${ICON.coeur}</button>`;
 function renderBank(){
  const ql=query.trim().toLowerCase(),allow=eqAllowed();
  let list=SEANCES.filter(s=>(cat==='tout'||s.cat===cat)&&(!allow||needs(s).every(k=>allow.has(k)))&&(runF==='tous'||(runF==='avec')===hasRun(s))
   &&(srcF==='toutes'||(srcF==='base'&&!s.auteur_id)||(srcF==='membres'&&s.auteur_id)||(srcF==='miennes'&&s.auteur_id===ME?.id))
-  &&(!ql||(s.titre+' '+expand(s,0).map(x=>exName(x.ex)).join(' ')).toLowerCase().includes(ql)));
+  &&(!ql||((s.num?numTxt(s.num)+' '+s.num+' ':'')+s.titre+' '+expand(s,0).map(x=>exName(x.ex)).join(' ')).toLowerCase().includes(ql)));
  list.sort(sortF==='pouces'?(a,b)=>(POUCES.get(b.id)||0)-(POUCES.get(a.id)||0)||b.created-a.created:(a,b)=>b.created-a.created);
  $('#grid').innerHTML=list.map(card).join('')||(LOADERR?`<p class="empty">Impossible de charger les séances : ${esc(LOADERR)}. Vérifie que schema.sql a bien été exécuté en entier (voir README).</p>`:SEANCES.length?'<p class="empty">Aucune séance ne correspond à ces filtres.</p>':'<p class="empty">La banque est vide : exécute supabase/seed.sql dans Supabase pour ajouter les séances de base.</p>');
 }
@@ -156,7 +158,7 @@ function renderDetail(){
  const s=cur,[cn,cc,ct]=CATS[s.cat]||['Autre','#232224'],v=s.variantes[curV];
  $('#dTag').innerHTML=`<span class="tag" style="--c:${cc};--t:${ct||'#fff'}">${cn}</span>`;
  $('#dActs').innerHTML=acts(s.id,POUCES.get(s.id)||0);
- $('#dTitle').textContent=s.titre;
+ $('#dTitle').innerHTML=numTag(s)+esc(s.titre);
  $('#dBy').textContent=s.auteur_id?'Créée par '+(s.auteur_id===ME.id?'toi':s.auteur||'un membre'):'Séance de base';
  const b=best(s.id,v.nom);
  $('#dDesc').textContent=[s.desc,s.format,s.duree,s.wu&&s.wu!=='—'?s.wu:'',s.mat].filter(Boolean).join(' · ')+(b?' · Record : '+clock(b):'');
@@ -329,7 +331,7 @@ function saveRun(){LS.set('seance-en-cours',S)}
 function openPlayer(){
  $('#play').hidden=false;$('#pRun').hidden=false;$('#pEnd').hidden=true;document.body.style.overflow='hidden';
  const s=seance();
- $('#pTitle').textContent=s.titre+(s.variantes.length>1?' · '+s.variantes[S.vi].nom:'');
+ $('#pTitle').textContent=(s.num?numTxt(s.num)+' ':'')+s.titre+(s.variantes.length>1?' · '+s.variantes[S.vi].nom:'');
  $('#pPause').textContent=S.paused?'Reprendre':'Pause';$('#play').classList.toggle('paused',S.paused);
  renderStep();clearInterval(tick);tick=setInterval(loop,200);loop();
 }
