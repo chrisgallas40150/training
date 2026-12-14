@@ -28,7 +28,7 @@ async function loadSeances(){
  const [s,p]=await Promise.all([
   sb.from('seances').select('id,auteur_id,titre,categorie,contenu,created_at,auteur:profiles(pseudo)'),
   sb.from('pouces').select('user_id,seance_id')]);
- if(s.error)throw s.error;
+ if(s.error)throw s.error;if(p.error)throw p.error;
  SEANCES=(s.data||[]).map(rowToSeance).filter(Boolean);
  POUCES=new Map();MESPOUCES=new Set();
  for(const x of p.data||[]){POUCES.set(x.seance_id,(POUCES.get(x.seance_id)||0)+1);if(x.user_id===ME.id)MESPOUCES.add(x.seance_id)}
@@ -38,14 +38,15 @@ async function loadPerso(){
   sb.from('favoris').select('seance_id').eq('user_id',ME.id),
   sb.from('historique').select('*').eq('user_id',ME.id).order('fait_le',{ascending:false}).limit(500),
   sb.from('profiles').select('pseudo,materiel').eq('id',ME.id).maybeSingle()]);
+ const err=f.error||h.error||pr.error;if(err)throw err;
  FAV=new Set((f.data||[]).map(x=>x.seance_id));
  H=(h.data||[]).map(rowToH);
  if(pr.data)PROFILE={pseudo:pr.data.pseudo||'',materiel:pr.data.materiel||[]};
 }
-let lastLoad=0;
+let lastLoad=0,LOADERR='';
 async function loadAll(){
  lastLoad=Date.now();
- try{await Promise.all([loadSeances(),loadPerso()])}catch(e){toast('Connexion impossible : '+(e.message||'réessaie plus tard'))}
+ LOADERR='';try{await Promise.all([loadSeances(),loadPerso()])}catch(e){LOADERR=e.message||'erreur inconnue';toast('Chargement impossible : '+LOADERR)}
  renderFilters();renderAll();renderMoi();checkResume();
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ME&&Date.now()-lastLoad>30000&&!S)loadAll()});
@@ -115,7 +116,7 @@ function renderBank(){
   &&(srcF==='toutes'||(srcF==='base'&&!s.auteur_id)||(srcF==='membres'&&s.auteur_id)||(srcF==='miennes'&&s.auteur_id===ME?.id))
   &&(!ql||(s.titre+' '+expand(s,0).map(x=>exName(x.ex)).join(' ')).toLowerCase().includes(ql)));
  list.sort(sortF==='pouces'?(a,b)=>(POUCES.get(b.id)||0)-(POUCES.get(a.id)||0)||b.created-a.created:(a,b)=>b.created-a.created);
- $('#grid').innerHTML=list.map(card).join('')||'<p class="empty">Aucune séance ne correspond.</p>';
+ $('#grid').innerHTML=list.map(card).join('')||(LOADERR?`<p class="empty">Impossible de charger les séances : ${esc(LOADERR)}. Vérifie que schema.sql a bien été exécuté en entier (voir README).</p>`:SEANCES.length?'<p class="empty">Aucune séance ne correspond à ces filtres.</p>':'<p class="empty">La banque est vide : exécute supabase/seed.sql dans Supabase pour ajouter les séances de base.</p>');
 }
 $('#filters').addEventListener('click',e=>{const b=e.target.closest('[data-cat],[data-eq],[data-run],[data-src],[data-sort]');if(!b)return;const d=b.dataset;
  if(d.cat)cat=d.cat;if(d.run)runF=d.run;if(d.src)srcF=d.src;if(d.sort)sortF=d.sort;
