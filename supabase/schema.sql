@@ -79,6 +79,18 @@ create table if not exists public.historique (
 create index if not exists historique_user_date on public.historique (user_id, fait_le desc);
 
 -- =========================================================
+-- Accès à l'API (obligatoire sur les projets Supabase créés après le 30/05/2026 :
+-- les nouvelles tables ne sont plus ouvertes à l'API automatiquement)
+-- Les règles RLS ci-dessous limitent ensuite ce que chacun peut lire ou modifier.
+-- =========================================================
+grant usage on schema public to authenticated;
+grant select, update                 on public.profiles   to authenticated;
+grant select, insert, update, delete on public.seances    to authenticated;
+grant select, insert, delete         on public.pouces     to authenticated;
+grant select, insert, delete         on public.favoris    to authenticated;
+grant select, insert, update, delete on public.historique to authenticated;
+
+-- =========================================================
 -- Règles d'accès
 -- =========================================================
 alter table public.profiles   enable row level security;
