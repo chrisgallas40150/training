@@ -26,7 +26,7 @@ const rowToH=r=>({id:r.id,sid:r.seance_id,titre:r.titre,variante:r.variante,cat:
 
 async function loadSeances(){
  const [s,p]=await Promise.all([
-  sb.from('seances').select('id,auteur_id,titre,categorie,contenu,created_at,auteur:profiles(pseudo)'),
+  sb.from('seances').select('id,auteur_id,titre,categorie,contenu,created_at,auteur:profiles!auteur_id(pseudo)'),
   sb.from('pouces').select('user_id,seance_id')]);
  if(s.error)throw s.error;if(p.error)throw p.error;
  SEANCES=(s.data||[]).map(rowToSeance).filter(Boolean);
