@@ -51,28 +51,20 @@ async function loadAll(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ME&&Date.now()-lastLoad>30000&&!S)loadAll()});
 
 /* ---------- connexion ---------- */
-let lEmail='';
-function showLogin(){$('#boot').hidden=true;$('#login').hidden=false;$('#lStep1').hidden=false;$('#lStep2').hidden=true;$('#lErr').textContent=CONFIG_OK?'':'Configuration manquante : renseigne js/config.js (voir README).'}
+// Chaque membre est un compte Supabase créé à la main :
+// e-mail = prenom + EMAIL_SUFFIXE, mot de passe = PREFIXE_CODE + code (voir README)
+const slug=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function showLogin(){$('#boot').hidden=true;$('#login').hidden=false;$('#lErr').textContent=CONFIG_OK?'':'Configuration manquante : renseigne js/config.js (voir README).'}
 $('#lForm').addEventListener('submit',async e=>{
  e.preventDefault();if(!sb)return;
- $('#lErr').textContent='';
- if(!$('#lStep1').hidden){
-  lEmail=$('#lEmail').value.trim().toLowerCase();if(!lEmail)return;
-  $('#lSend').textContent='Envoi…';
-  const {error}=await sb.auth.signInWithOtp({email:lEmail,options:{shouldCreateUser:true}});
-  $('#lSend').textContent='Recevoir un code';
-  if(error){$('#lErr').textContent=/signup|not allowed/i.test(error.message)?'Cette adresse n\'a pas été invitée.':'Envoi impossible : '+error.message;return}
-  $('#lSent').textContent='Code envoyé à '+lEmail+'. Regarde aussi dans les indésirables.';
-  $('#lStep1').hidden=true;$('#lStep2').hidden=false;$('#lCode').focus();
- }else{
-  const token=$('#lCode').value.replace(/\D/g,'');if(token.length<6)return void($('#lErr').textContent='Le code fait au moins 6 chiffres.');
-  $('#lVerify').textContent='Vérification…';
-  const {error}=await sb.auth.verifyOtp({email:lEmail,token,type:'email'});
-  $('#lVerify').textContent='Valider';
-  if(error)$('#lErr').textContent='Code incorrect ou expiré.';
- }
+ const nom=slug($('#lNom').value),code=$('#lCode').value.trim();
+ if(!nom||!code)return;
+ $('#lErr').textContent='';$('#lGo').textContent='Connexion…';
+ const {error}=await sb.auth.signInWithPassword({email:nom+EMAIL_SUFFIXE,password:PREFIXE_CODE+code});
+ $('#lGo').textContent='Se connecter';
+ if(error)$('#lErr').textContent=/invalid/i.test(error.message)?'Prénom ou code incorrect.':'Connexion impossible : '+error.message;
+ else $('#lCode').value='';
 });
-$('#lBack').addEventListener('click',()=>{$('#lStep1').hidden=false;$('#lStep2').hidden=true;$('#lErr').textContent=''});
 async function onSession(session){
  if(!session){ME=null;showLogin();return}
  if(ME&&ME.id===session.user.id)return;

@@ -11,12 +11,13 @@ create table if not exists public.profiles (
   created_at  timestamptz not null default now()
 );
 
--- Crée le profil automatiquement à l'inscription
+-- Crée le profil automatiquement à la création du compte
+-- (chris.seances@example.com -> pseudo « Chris »)
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   insert into public.profiles (id, pseudo)
-  values (new.id, left(coalesce(nullif(split_part(new.email, '@', 1), ''), 'Athlète'), 30))
+  values (new.id, left(coalesce(nullif(initcap(split_part(split_part(new.email, '@', 1), '.', 1)), ''), 'Athlète'), 30))
   on conflict (id) do nothing;
   return new;
 end $$;

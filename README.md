@@ -1,16 +1,16 @@
 # Séances — plateforme d'entraînement entre amis
 
 Appli web (installable sur iPhone) : banque de séances PPG / Hyrox / hybrides, bibliothèque de mouvements illustrés, constructeur de séances, lecteur chrono, historique.
-Chaque membre se connecte, publie ses séances dans la banque commune, met des **pouces** (visibles par tous) et des **cœurs** (ses favoris, sur sa page « Moi »).
+Chaque membre se connecte avec son prénom et un code d'accès, publie ses séances dans la banque commune, met des **pouces** (visibles par tous) et des **cœurs** (ses favoris, sur sa page « Moi »).
 
 - **Hébergement** : GitHub Pages (fichiers statiques)
-- **Comptes et données** : Supabase (connexion par code e-mail, base Postgres, règles d'accès)
+- **Comptes et données** : Supabase (comptes créés par l'administrateur, base Postgres, règles d'accès)
 
 ## Contenu du dépôt
 
 ```
 index.html               page de l'appli (structure + styles)
-js/config.js             ← à remplir : URL et clé publique Supabase
+js/config.js             ← à remplir : URL et clé publique Supabase (+ réglages de connexion)
 js/data.js               personnage, mouvements, séances de base
 js/app.js                fonctionnement de l'appli
 manifest.webmanifest     installation sur l'écran d'accueil
@@ -27,17 +27,37 @@ supabase/genere-seed.js  régénère seed.sql depuis js/data.js
 2. Ouvre **SQL Editor**, colle le contenu de `supabase/schema.sql`, puis clique **Run**.
 3. Fais de même avec `supabase/seed.sql` : il ajoute les séances de base.
 
-### 2. Supabase : la connexion par code
-L'appli envoie un **code à 6 chiffres** par e-mail. C'est plus pratique qu'un lien sur iPhone, parce qu'un lien s'ouvrirait dans Safari et pas dans l'appli installée.
-1. **Authentication → Emails → Templates**. Dans les modèles **Magic Link** et **Confirm signup**, ajoute le code, par exemple :
-   ```html
-   <h2>Ton code de connexion</h2>
-   <p style="font-size:28px;font-weight:bold">{{ .Token }}</p>
-   ```
-2. **Authentication → URL Configuration** : dans **Site URL**, mets l'adresse GitHub Pages (étape 4), par exemple `https://ton-pseudo.github.io/seances/`.
-3. **Réserver l'accès à tes amis (recommandé)** : dans **Authentication → Sign In / Providers**, désactive **Allow new users to sign up**. Ensuite, invite chaque ami depuis **Authentication → Users → Invite user**. Une fois invité, il lui suffit de taper son e-mail dans l'appli pour recevoir un code.
+### 2. Supabase : créer les comptes des membres
+Pas d'e-mail à configurer : chaque membre se connecte avec son **prénom** et un **code d'accès** que tu choisis. En coulisses, chaque membre est un compte Supabase dont :
+- l'e-mail est `prénom.seances@example.com` (fictif : aucun e-mail n'est envoyé) ;
+- le mot de passe est `seances-` suivi du code (Supabase exige au moins 6 caractères).
 
-> L'envoi d'e-mails intégré à Supabase est limité à quelques messages par heure. Si des codes n'arrivent pas, branche un service d'envoi gratuit (Brevo, Resend…) dans **Authentication → Emails → SMTP Settings**.
+1. **Authentication → Sign In / Providers** :
+   - **Email** reste activé ;
+   - désactive **Allow new users to sign up** : ainsi, personne d'autre ne peut créer de compte.
+2. **Authentication → Users → Add user → Create new user**, une fois par membre, en cochant **Auto Confirm User** :
+
+   | Prénom à taper | Email | Password |
+   |---|---|---|
+   | Chris | `chris.seances@example.com` | `seances-1` |
+   | Alex | `alex.seances@example.com` | `seances-2` |
+   | Adri | `adri.seances@example.com` | `seances-3` |
+
+   Le pseudo affiché (« Chris », « Alex », « Adri ») est créé automatiquement à partir de l'e-mail. Chacun peut le changer dans l'onglet **Moi**.
+3. Si tu as déjà exécuté `schema.sql` avant cette version, exécute-le **une deuxième fois** (sans risque) pour que les pseudos prennent la majuscule.
+
+Le prénom ne tient compte ni des majuscules ni des accents : « chris », « Chris » ou « CHRIS » fonctionnent.
+
+**Changer un code plus tard** (SQL Editor) :
+```sql
+update auth.users
+set encrypted_password = extensions.crypt('seances-NOUVEAUCODE', extensions.gen_salt('bf'))
+where email = 'chris.seances@example.com';
+```
+
+**Ajouter un ami** : crée-lui un compte de la même façon, par exemple `lea.seances@example.com` avec le mot de passe `seances-4`.
+
+> ⚠️ Des codes d'un seul chiffre se devinent très vite. Quelqu'un qui connaît l'adresse de l'appli et vos prénoms peut entrer sur le compte d'un autre. Choisis plutôt des codes de 4 à 6 caractères : ça ne change rien à l'appli, seul le mot de passe du compte change.
 
 ### 3. Relier l'appli à Supabase
 Dans **Project Settings → API**, copie l'**URL du projet** et la clé **anon / public**, puis colle-les dans `js/config.js`.
@@ -49,7 +69,7 @@ Cette clé peut être publique : la protection des données est assurée par les
 3. Une à deux minutes plus tard, l'appli est en ligne sur `https://ton-pseudo.github.io/seances/`.
 
 ### 5. Sur iPhone
-Ouvre l'adresse dans **Safari**, puis **Partager → Sur l'écran d'accueil**. Lance l'appli depuis son icône, entre ton e-mail, puis le code reçu.
+Ouvre l'adresse dans **Safari**, puis **Partager → Sur l'écran d'accueil**. Lance l'appli depuis son icône, puis entre ton prénom et ton code. La session reste ouverte : tu n'as pas à te reconnecter à chaque fois.
 
 ## Qui voit quoi
 

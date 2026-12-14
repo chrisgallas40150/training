@@ -273,10 +273,10 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 <div id="boot">Chargement…</div>
 <div id="login" hidden><form id="lForm">
  <h1>Séances</h1>
- <div id="lStep1"><p>Connecte-toi avec ton adresse e-mail : tu recevras un code à 6 chiffres.</p>
-  <label class="blab" for="lEmail" style="color:#cfcabe">Adresse e-mail</label><input class="inp" id="lEmail" type="email" autocomplete="email" required><button id="lSend">Recevoir un code</button></div>
- <div id="lStep2" hidden><p id="lSent"></p>
-  <label class="blab" for="lCode" style="color:#cfcabe">Code reçu par e-mail</label><input class="inp" id="lCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10"><button id="lVerify">Valider</button><button type="button" class="lien" id="lBack">Changer d'adresse</button></div>
+ <p>Entre ton prénom et ton code d'accès.</p>
+ <label class="blab" for="lNom" style="color:#cfcabe">Prénom</label><input class="inp" id="lNom" autocomplete="username" autocapitalize="words" required>
+ <label class="blab" for="lCode" style="color:#cfcabe">Code d'accès</label><input class="inp" id="lCode" type="password" autocomplete="current-password" required>
+ <button id="lGo">Se connecter</button>
  <p id="lErr" role="alert"></p>
 </form></div>
 
