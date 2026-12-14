@@ -1,4 +1,4 @@
-/* Appli Séances : interface + connexion Supabase */
+/* Appli Séances : interface + connexion Supabase — version 1.3 */
 {
 const $=s=>document.querySelector(s);
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -25,11 +25,13 @@ function rowToSeance(r){
 const rowToH=r=>({id:r.id,sid:r.seance_id,titre:r.titre,variante:r.variante,cat:r.categorie,date:Date.parse(r.fait_le),temps:r.temps_ms,rpe:r.rpe,note:r.note||'',splits:r.splits});
 
 async function loadSeances(){
- const [s,p]=await Promise.all([
-  sb.from('seances').select('id,auteur_id,titre,categorie,contenu,created_at,auteur:profiles!auteur_id(pseudo)'),
-  sb.from('pouces').select('user_id,seance_id')]);
- if(s.error)throw s.error;if(p.error)throw p.error;
- SEANCES=(s.data||[]).map(rowToSeance).filter(Boolean);
+ const [s,p,u]=await Promise.all([
+  sb.from('seances').select('id,auteur_id,titre,categorie,contenu,created_at'),
+  sb.from('pouces').select('user_id,seance_id'),
+  sb.from('profiles').select('id,pseudo')]);
+ if(s.error)throw s.error;if(p.error)throw p.error;if(u.error)throw u.error;
+ const PSEUDOS=new Map((u.data||[]).map(x=>[x.id,x.pseudo]));
+ SEANCES=(s.data||[]).map(r=>rowToSeance({...r,auteur:r.auteur_id?{pseudo:PSEUDOS.get(r.auteur_id)}:null})).filter(Boolean);
  POUCES=new Map();MESPOUCES=new Set();
  for(const x of p.data||[]){POUCES.set(x.seance_id,(POUCES.get(x.seance_id)||0)+1);if(x.user_id===ME.id)MESPOUCES.add(x.seance_id)}
 }
