@@ -1,4 +1,4 @@
-/* Appli Séances : interface + connexion Supabase — version 1.5 */
+/* Appli Séances : interface + connexion Supabase — version 1.7 */
 {
 const $=s=>document.querySelector(s);
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -11,7 +11,7 @@ const ICON={
 /* ---------- Supabase ---------- */
 const CONFIG_OK=typeof SUPABASE_URL==='string'&&!SUPABASE_URL.includes('VOTRE');
 const sb=CONFIG_OK&&window.supabase?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
-let ME=null,PROFILE={pseudo:'',materiel:[]},SEANCES=[],POUCES=new Map(),MESPOUCES=new Set(),FAV=new Set(),H=null;
+let ME=null,PROFILE={pseudo:'',materiel:[]},SEANCES=[],POUCES=new Map(),MESPOUCES=new Set(),FAV=new Set(),FAVALL=new Map(),MEMBRES=[],H=null;
 
 function rowToSeance(r){
  try{
@@ -30,18 +30,20 @@ async function loadSeances(){
   sb.from('pouces').select('user_id,seance_id'),
   sb.from('profiles').select('id,pseudo')]);
  if(s.error)throw s.error;if(p.error)throw p.error;if(u.error)throw u.error;
- const PSEUDOS=new Map((u.data||[]).map(x=>[x.id,x.pseudo]));
+ MEMBRES=(u.data||[]).map(x=>({id:x.id,pseudo:x.pseudo||'Membre'})).sort((a,b)=>a.pseudo.localeCompare(b.pseudo,'fr'));
+ const PSEUDOS=new Map(MEMBRES.map(x=>[x.id,x.pseudo]));
  SEANCES=(s.data||[]).map(r=>rowToSeance({...r,auteur:r.auteur_id?{pseudo:PSEUDOS.get(r.auteur_id)}:null})).filter(Boolean);
  POUCES=new Map();MESPOUCES=new Set();
  for(const x of p.data||[]){POUCES.set(x.seance_id,(POUCES.get(x.seance_id)||0)+1);if(x.user_id===ME.id)MESPOUCES.add(x.seance_id)}
 }
 async function loadPerso(){
  const [f,h,pr]=await Promise.all([
-  sb.from('favoris').select('seance_id').eq('user_id',ME.id),
+  sb.from('favoris').select('user_id,seance_id'),
   sb.from('historique').select('*').eq('user_id',ME.id).order('fait_le',{ascending:false}).limit(500),
   sb.from('profiles').select('pseudo,materiel').eq('id',ME.id).maybeSingle()]);
  const err=f.error||h.error||pr.error;if(err)throw err;
- FAV=new Set((f.data||[]).map(x=>x.seance_id));
+ FAVALL=new Map();for(const x of f.data||[]){if(!FAVALL.has(x.user_id))FAVALL.set(x.user_id,new Set());FAVALL.get(x.user_id).add(x.seance_id)}
+ FAV=FAVALL.get(ME.id)||new Set();FAVALL.set(ME.id,FAV);
  H=(h.data||[]).map(rowToH);
  if(pr.data)PROFILE={pseudo:pr.data.pseudo||'',materiel:pr.data.materiel||[]};
 }
@@ -49,7 +51,7 @@ let lastLoad=0,LOADERR='';
 async function loadAll(){
  lastLoad=Date.now();
  LOADERR='';try{await Promise.all([loadSeances(),loadPerso()])}catch(e){LOADERR=e.message||'erreur inconnue';toast('Chargement impossible : '+LOADERR)}
- renderFilters();renderAll();renderMoi();checkResume();
+ renderFilters();renderAll();renderMoi();renderMembres();checkResume();
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ME&&Date.now()-lastLoad>30000&&!S)loadAll()});
 
@@ -78,7 +80,8 @@ async function onSession(session){
 /* ---------- onglets ---------- */
 function showTab(t){
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
- for(const s of ['bank','moves','build','moi'])$('#'+s).hidden=s!==t;
+ for(const s of ['bank','moves','build','membres','moi'])$('#'+s).hidden=s!==t;
+ if(t==='membres'){curMembre=null;renderMembres()}
  window.scrollTo(0,0);
 }
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)showTab(b.dataset.tab)});
@@ -87,7 +90,7 @@ $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');i
 const byId=id=>SEANCES.find(s=>s.id===id);
 const numTxt=n=>'#'+String(n).padStart(3,'0');
 const numTag=s=>s.num?`<span class="num">${numTxt(s.num)}</span>`:'';
-let cat='tout',query='';
+let query='';
 function best(sid,vn){let b=null;for(const h of H||[])if(h.sid===sid&&h.variante===vn&&h.temps&&(!b||h.temps<b))b=h.temps;return b}
 function chips(cur,list,attr){return list.map(([k,n])=>`<button class="chip" ${attr}="${esc(k)}" aria-pressed="${k===cur}">${esc(n)}</button>`).join('')}
 const EQ={kb:'Kettlebell',chaise:'Chaise',salle:'Salle Hyrox',barre:'Barre + banc'};
@@ -96,16 +99,31 @@ const allSteps=s=>s.variantes.flatMap(v=>v.blocs.flatMap(b=>b.etapes));
 function needs(s){const n=new Set(s.eq||[]);for(const x of allSteps(s)){const q=MV_EQ[x.ex]||MV[x.ex]?.eq;if(q)n.add(q);else if(x.ex&&!MV[x.ex]&&x.k!=='run')n.add(s.eq?.[0]||'salle')}return[...n]}
 const hasRun=s=>allSteps(s).some(x=>x.k==='run');
 const FS=LS.get('filtres',{});
-let eqMode=FS.eqMode||'tout',eqSel=new Set(FS.eq||[]),runF=FS.run||'tous',srcF=FS.src||'toutes',sortF=FS.sort||'recentes';
-const saveF=()=>LS.set('filtres',{eqMode,eq:[...eqSel],run:runF,src:srcF,sort:sortF});
+let catSel=new Set(FS.cats||[]),eqMode=FS.eqMode||'tout',eqSel=new Set(FS.eq||[]),runF=FS.run||'tous',srcF=FS.src||'toutes',sortF=FS.sort||'recentes';
+const saveF=()=>LS.set('filtres',{cats:[...catSel],eqMode,eq:[...eqSel],run:runF,src:srcF,sort:sortF});
 function eqAllowed(){return eqMode==='tout'?null:eqMode==='mien'?new Set(PROFILE.materiel):eqMode==='rien'?new Set():eqSel}
+const RUNS=[['tous','Avec ou sans'],['avec','Avec course'],['sans','Sans course']];
+const SRCS=[['toutes','Toutes'],['base','De base'],['membres','Des membres'],['miennes','Les miennes']];
+const SORTS=[['recentes','Récentes'],['pouces','Plus appréciées'],['numero','Numéro']];
+const EQM=[['tout','Peu importe'],['mien','Mon matériel'],['rien','Aucun (poids du corps)'],['choix','Je choisis :']];
+const lab=(l,k)=>l.find(x=>x[0]===k)?.[1]||'';
+let openDd='';
+function dd(id,label,on,body){return `<details class="dd${on?' on':''}" data-dd="${id}"${openDd===id?' open':''}><summary>${label}</summary><div class="pan">${body}</div></details>`}
+const ck=(name,val,checked,txt,type='checkbox',dis=false)=>`<label class="opt"><input type="${type}" name="${name}" value="${esc(val)}"${checked?' checked':''}${dis?' disabled':''}><span>${esc(txt)}</span></label>`;
+function nbActifs(){return (catSel.size?1:0)+(eqMode!=='tout'?1:0)+(runF!=='tous'?1:0)+(srcF!=='toutes'?1:0)}
 function renderFilters(){
- const pe=k=>k===eqMode||(eqMode==='choix'&&eqSel.has(k));
- $('#filters').innerHTML=`<div class="frow">${chips(cat,[['tout','Tout'],...Object.entries(CATS).map(([k,v])=>[k,v[0]])],'data-cat')}</div>`
- +`<div class="frow"><span class="flab">Matériel dispo</span>${[['tout','Peu importe'],['mien','Mon matériel'],['rien','Aucun'],...Object.entries(EQ)].map(([k,n])=>`<button class="chip" data-eq="${k}" aria-pressed="${pe(k)}">${n}</button>`).join('')}</div>`
- +`<div class="frow"><span class="flab">Course</span>${chips(runF,[['tous','Avec ou sans'],['avec','Avec course'],['sans','Sans course']],'data-run')}</div>`
- +`<div class="frow"><span class="flab">Séances</span>${chips(srcF,[['toutes','Toutes'],['base','De base'],['membres','Des membres'],['miennes','Les miennes']],'data-src')}<span class="flab" style="margin-left:8px">Tri</span>${chips(sortF,[['recentes','Récentes'],['pouces','Plus appréciées']],'data-sort')}</div>`
- +`<div class="frow"><input id="q" class="search" type="search" placeholder="Chercher un exercice ou un n° (#012)…" aria-label="Chercher une séance" value="${esc(query)}"></div>`;
+ const catLab=!catSel.size?'Catégorie':catSel.size===1?CATS[[...catSel][0]]?.[0]||'Catégorie':`Catégories (${catSel.size})`;
+ const eqLab=eqMode==='tout'?'Matériel':eqMode==='mien'?'Mon matériel':eqMode==='rien'?'Sans matériel':`Matériel (${eqSel.size})`;
+ const n=nbActifs();
+ $('#filters').innerHTML=`<div class="fbar"><input id="q" class="search" type="search" placeholder="Chercher un exercice ou un n° (#012)…" aria-label="Chercher une séance" value="${esc(query)}"></div>
+ <div class="fbar">`
+ +dd('cat',catLab,catSel.size,Object.entries(CATS).map(([k,v])=>ck('cat',k,catSel.has(k),v[0])).join(''))
+ +dd('eq',eqLab,eqMode!=='tout',EQM.map(([k,t])=>ck('eqm',k,eqMode===k,t,'radio')).join('')+`<div class="sub">${Object.entries(EQ).map(([k,t])=>ck('eq',k,eqMode==='choix'&&eqSel.has(k),t,'checkbox',eqMode!=='choix')).join('')}</div><p class="hint">Le mur est toujours considéré comme disponible.</p>`)
+ +dd('run',runF==='tous'?'Course':lab(RUNS,runF),runF!=='tous',RUNS.map(([k,t])=>ck('run',k,runF===k,t,'radio')).join(''))
+ +dd('src',srcF==='toutes'?'Auteur':lab(SRCS,srcF),srcF!=='toutes',SRCS.map(([k,t])=>ck('src',k,srcF===k,t,'radio')).join(''))
+ +dd('sort','Tri : '+lab(SORTS,sortF).toLowerCase(),false,SORTS.map(([k,t])=>ck('sort',k,sortF===k,t,'radio')).join(''))
+ +(n?`<button class="reset" id="fReset">Effacer les filtres (${n})</button>`:'')
+ +`</div><div class="fcount" id="fCount"></div>`;
 }
 function card(s){
  const[cn,cc,ct]=CATS[s.cat]||['Autre','#232224'],st=expand(s,0);
@@ -116,16 +134,31 @@ function card(s){
 const acts=(id,np)=>`<button class="ic" data-pouce="${esc(id)}" aria-pressed="${MESPOUCES.has(id)}" aria-label="J'aime">${ICON.pouce}<span>${np}</span></button><button class="ic" data-fav="${esc(id)}" aria-pressed="${FAV.has(id)}" aria-label="Favori">${ICON.coeur}</button>`;
 function renderBank(){
  const ql=query.trim().toLowerCase(),allow=eqAllowed();
- let list=SEANCES.filter(s=>(cat==='tout'||s.cat===cat)&&(!allow||needs(s).every(k=>allow.has(k)))&&(runF==='tous'||(runF==='avec')===hasRun(s))
+ let list=SEANCES.filter(s=>(!catSel.size||catSel.has(s.cat))&&(!allow||needs(s).every(k=>allow.has(k)))&&(runF==='tous'||(runF==='avec')===hasRun(s))
   &&(srcF==='toutes'||(srcF==='base'&&!s.auteur_id)||(srcF==='membres'&&s.auteur_id)||(srcF==='miennes'&&s.auteur_id===ME?.id))
   &&(!ql||((s.num?numTxt(s.num)+' '+s.num+' ':'')+s.titre+' '+expand(s,0).map(x=>exName(x.ex)).join(' ')).toLowerCase().includes(ql)));
- list.sort(sortF==='pouces'?(a,b)=>(POUCES.get(b.id)||0)-(POUCES.get(a.id)||0)||b.created-a.created:(a,b)=>b.created-a.created);
+ list.sort(sortF==='pouces'?(a,b)=>(POUCES.get(b.id)||0)-(POUCES.get(a.id)||0)||b.created-a.created:sortF==='numero'?(a,b)=>(a.num||1e9)-(b.num||1e9):(a,b)=>b.created-a.created);
+ const fc=$('#fCount');if(fc)fc.textContent=list.length+' séance'+(list.length>1?'s':'');
  $('#grid').innerHTML=list.map(card).join('')||(LOADERR?`<p class="empty">Impossible de charger les séances : ${esc(LOADERR)}. Vérifie que schema.sql a bien été exécuté en entier (voir README).</p>`:SEANCES.length?'<p class="empty">Aucune séance ne correspond à ces filtres.</p>':'<p class="empty">La banque est vide : exécute supabase/seed.sql dans Supabase pour ajouter les séances de base.</p>');
 }
-$('#filters').addEventListener('click',e=>{const b=e.target.closest('[data-cat],[data-eq],[data-run],[data-src],[data-sort]');if(!b)return;const d=b.dataset;
- if(d.cat)cat=d.cat;if(d.run)runF=d.run;if(d.src)srcF=d.src;if(d.sort)sortF=d.sort;
- if(d.eq){if(['tout','mien','rien'].includes(d.eq))eqMode=d.eq;else{if(eqMode!=='choix'){eqMode='choix';eqSel=new Set()}eqSel.has(d.eq)?eqSel.delete(d.eq):eqSel.add(d.eq)}}
- saveF();renderFilters();renderBank()});
+$('#filters').addEventListener('change',e=>{
+ const t=e.target,v=t.value;if(t.id==='q')return;
+ if(t.name==='cat')t.checked?catSel.add(v):catSel.delete(v);
+ if(t.name==='eqm'){eqMode=v;if(v==='choix'&&!eqSel.size)eqSel=new Set(PROFILE.materiel)}
+ if(t.name==='eq'){t.checked?eqSel.add(v):eqSel.delete(v)}
+ if(t.name==='run')runF=v;if(t.name==='src')srcF=v;
+ if(t.name==='sort'){sortF=v;openDd=''}
+ if(t.type==='radio'&&t.name!=='eqm')openDd='';
+ saveF();renderFilters();renderBank();
+});
+$('#filters').addEventListener('click',e=>{
+ if(e.target.id==='fReset'){catSel=new Set();eqMode='tout';runF='tous';srcF='toutes';openDd='';saveF();renderFilters();renderBank();return}
+ const s=e.target.closest('summary');if(!s)return;
+ e.preventDefault();const id=s.parentElement.dataset.dd;openDd=openDd===id?'':id;
+ document.querySelectorAll('#filters details').forEach(d=>d.open=d.dataset.dd===openDd);
+});
+document.addEventListener('click',e=>{if(openDd&&!e.target.closest('#filters .dd')){openDd='';document.querySelectorAll('#filters details').forEach(d=>d.open=false)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&openDd){openDd='';document.querySelectorAll('#filters details').forEach(d=>d.open=false)}});
 $('#filters').addEventListener('input',e=>{if(e.target.id==='q'){query=e.target.value;renderBank()}});
 
 /* pouces et cœurs, partout dans la page */
@@ -140,9 +173,9 @@ document.addEventListener('click',async e=>{
   if(error){on?MESPOUCES.delete(id):MESPOUCES.add(id);POUCES.set(id,(POUCES.get(id)||0)+(on?-1:1));refreshActs();toast('Action impossible, réessaie')}
  }else{
   const on=!FAV.has(id);
-  on?FAV.add(id):FAV.delete(id);refreshActs();renderMoiGrids();if(on)toast('Ajoutée à tes favoris');
+  on?FAV.add(id):FAV.delete(id);refreshActs();renderMoiGrids();renderMembres();if(on)toast('Ajoutée à tes favoris');
   const {error}=on?await sb.from('favoris').insert({user_id:ME.id,seance_id:id}):await sb.from('favoris').delete().eq('user_id',ME.id).eq('seance_id',id);
-  if(error){on?FAV.delete(id):FAV.add(id);refreshActs();renderMoiGrids();toast('Action impossible, réessaie')}
+  if(error){on?FAV.delete(id):FAV.add(id);refreshActs();renderMoiGrids();renderMembres();toast('Action impossible, réessaie')}
  }
 });
 function refreshActs(){
@@ -159,7 +192,7 @@ function renderDetail(){
  $('#dTag').innerHTML=`<span class="tag" style="--c:${cc};--t:${ct||'#fff'}">${cn}</span>`;
  $('#dActs').innerHTML=acts(s.id,POUCES.get(s.id)||0);
  $('#dTitle').innerHTML=numTag(s)+esc(s.titre);
- $('#dBy').textContent=s.auteur_id?'Créée par '+(s.auteur_id===ME.id?'toi':s.auteur||'un membre'):'Séance de base';
+ $('#dBy').innerHTML=s.auteur_id?'Créée par '+(s.auteur_id===ME.id?'toi':`<button class="lnk" data-membre="${esc(s.auteur_id)}">${esc(s.auteur||'un membre')}</button>`):'Séance de base';
  const b=best(s.id,v.nom);
  $('#dDesc').textContent=[s.desc,s.format,s.duree,s.wu&&s.wu!=='—'?s.wu:'',s.mat].filter(Boolean).join(' · ')+(b?' · Record : '+clock(b):'');
  $('#dVars').innerHTML=s.variantes.length>1?s.variantes.map((x,i)=>`<button class="chip" data-v="${i}" aria-pressed="${i===curV}">${esc(x.nom)}</button>`).join(''):'';
@@ -437,7 +470,32 @@ $('#histList').addEventListener('click',async e=>{
  H=H.filter(x=>x.id!==id);renderAll();renderHist();
 });
 
-function renderAll(){renderBank();renderHist()}
+function renderAll(){renderBank();renderHist();renderMembres()}
+
+/* ---------- membres ---------- */
+let curMembre=null;
+const creees=id=>SEANCES.filter(s=>s.auteur_id===id);
+const favsDe=id=>{const f=FAVALL.get(id)||new Set();return SEANCES.filter(s=>f.has(s.id))};
+const poucesRecus=id=>creees(id).reduce((a,s)=>a+(POUCES.get(s.id)||0),0);
+const initiale=p=>esc((p||'?').trim().charAt(0).toUpperCase());
+function renderMembres(){
+ const v=$('#membres');if(!v)return;
+ if(!curMembre){
+  $('#mbList').hidden=false;$('#mbPage').hidden=true;
+  const list=[...MEMBRES].sort((a,b)=>(b.id===ME?.id)-(a.id===ME?.id)||a.pseudo.localeCompare(b.pseudo,'fr'));
+  $('#mbGrid').innerHTML=list.map(m=>`<button class="mb" data-membre="${esc(m.id)}"><span class="av">${initiale(m.pseudo)}</span><span><b>${esc(m.pseudo)}${m.id===ME?.id?' (toi)':''}</b><small>${creees(m.id).length} séance${creees(m.id).length>1?'s':''} créée${creees(m.id).length>1?'s':''} · ${(FAVALL.get(m.id)||new Set()).size} favori${(FAVALL.get(m.id)||new Set()).size>1?'s':''} · ${poucesRecus(m.id)} pouce${poucesRecus(m.id)>1?'s':''} reçu${poucesRecus(m.id)>1?'s':''}</small></span></button>`).join('')||'<p class="empty">Aucun membre pour l\'instant.</p>';
+  return;
+ }
+ const m=MEMBRES.find(x=>x.id===curMembre);if(!m){curMembre=null;return renderMembres()}
+ $('#mbList').hidden=true;$('#mbPage').hidden=false;
+ $('#mbAv').textContent=(m.pseudo||'?').charAt(0).toUpperCase();$('#mbNom').textContent=m.pseudo+(m.id===ME?.id?' (toi)':'');
+ const c=creees(m.id),f=favsDe(m.id);
+ $('#mbStats').innerHTML=[[c.length,'séances créées'],[f.length,'favoris'],[poucesRecus(m.id),'pouces reçus']].map(([n,t])=>`<div><b>${n}</b><span>${t}</span></div>`).join('');
+ $('#mbCrees').innerHTML=c.sort((a,b)=>b.created-a.created).map(card).join('')||`<p class="empty">${esc(m.pseudo)} n'a pas encore publié de séance.</p>`;
+ $('#mbFavs').innerHTML=f.map(card).join('')||`<p class="empty">${esc(m.pseudo)} n'a pas encore de favori.</p>`;
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-membre]');if(!b)return;curMembre=b.dataset.membre;$('#detail').hidden=true;showTab('membres');curMembre=b.dataset.membre;renderMembres();window.scrollTo(0,0)});
+$('#mbBack').addEventListener('click',()=>{curMembre=null;renderMembres()});
 
 /* ---------- démarrage ---------- */
 renderFilters();renderMoves();renderBuilder();
