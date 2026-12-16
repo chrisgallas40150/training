@@ -42,7 +42,7 @@ header .stats b{display:block;font:800 30px/1 "Barlow Condensed",sans-serif;colo
 header .stats span{font-size:14px;color:#cfcabe}
 nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
 nav button{background:#0c0c11b3;border:0;border-radius:10px 10px 0 0;color:#cfcabe;font-size:17px;flex:none;padding:0 14px}
-@media(max-width:480px){nav button{font-size:15px;padding:0 9px}}
+@media(max-width:480px){nav button{font-size:14px;padding:0 7px}}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 #resume{background:var(--acc);color:#fff}
 #resume .wrap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding-block:10px}
@@ -55,16 +55,32 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
   <h1>Banque de séances</h1>
   <div class="stats"><div><b id="stWeek">0</b><span>séances</span></div><div><b id="stTime">0'</b><span>de travail</span></div></div>
  </div>
- <div class="wrap"><nav role="tablist" id="tabs"><button role="tab" data-tab="bank" aria-selected="true">Séances</button><button role="tab" data-tab="moves" aria-selected="false">Mouvements</button><button role="tab" data-tab="build" aria-selected="false">Construire</button><button role="tab" data-tab="moi" aria-selected="false">Moi</button></nav></div>
+ <div class="wrap"><nav role="tablist" id="tabs"><button role="tab" data-tab="bank" aria-selected="true">Séances</button><button role="tab" data-tab="moves" aria-selected="false">Mouvements</button><button role="tab" data-tab="build" aria-selected="false">Construire</button><button role="tab" data-tab="membres" aria-selected="false">Membres</button><button role="tab" data-tab="moi" aria-selected="false">Moi</button></nav></div>
 </header>
 <div id="resume" hidden><div class="wrap"><span id="resumeTxt"></span><button id="resumeGo">Reprendre</button><button id="resumeDrop" class="ghost">Abandonner</button></div></div>
 <div id="toast" hidden role="status"></div>
 
 <style>
 .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:20px 10px}
-.frow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}.flab{font-size:14px;font-weight:600;color:var(--mut);margin-right:4px}
-.frow .search{margin-left:0;max-width:420px}
-@media(max-width:600px){.frow{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.frow>*{flex:none}.frow .search{flex:1 1 auto;max-width:none}}
+.fbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}
+.fbar .search{margin-left:0;max-width:560px;flex:1 1 100%}
+.dd{position:relative}
+.dd summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--pan);font-weight:600;white-space:nowrap}
+.dd summary::-webkit-details-marker{display:none}
+.dd summary::after{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);opacity:.6}
+.dd[open] summary::after{transform:translateY(2px) rotate(-135deg)}
+.dd.on summary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dd summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.dd .pan{position:absolute;z-index:8;top:calc(100% + 6px);left:0;min-width:240px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 12px 32px #0004}
+.opt{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 10px;border-radius:10px;cursor:pointer}
+.opt:hover{background:var(--pan)}
+.opt input{width:20px;height:20px;accent-color:var(--acc);margin:0;flex:none}
+.opt:has(input:disabled){opacity:.45;cursor:default}
+.sub{margin-left:22px;border-left:2px solid var(--line);padding-left:4px}
+.hint{font-size:13px;color:var(--mut);margin:6px 10px 4px}
+.reset{background:transparent;border:0;color:var(--acc);padding:0 8px}
+.fcount{font-size:14px;color:var(--mut);margin-top:2px}
+@media(max-width:600px){.dd{position:static}.dd .pan{position:fixed;left:12px;right:12px;top:auto;bottom:max(12px,env(safe-area-inset-bottom,0px));max-height:70vh;overflow:auto;padding:12px;box-shadow:0 0 0 100vmax #0007}}
 .chip{border-radius:999px;background:transparent}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .search{min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--pan);padding:0 16px;font-size:16px;flex:1 1 180px;max-width:280px;margin-left:auto}
@@ -156,6 +172,31 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 #moi h2.sec{font-size:30px;margin:30px 0 12px}
 #moi .grid{padding-bottom:0}
 </style>
+<style>
+#membres{padding-block:20px 48px}
+.mbg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.mb{display:flex;align-items:center;gap:14px;text-align:left;padding:14px 16px;background:var(--pan);border:1px solid var(--line);border-radius:16px;font-weight:400;min-height:76px}
+.mb b{display:block;font:700 24px/1.1 "Barlow Condensed",sans-serif}.mb small{color:var(--mut);font-size:14px}
+.av{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:#fff;font:800 24px/1 "Barlow Condensed",sans-serif}
+#mbPage .av{width:64px;height:64px;font-size:32px}
+.mbh{display:flex;align-items:center;gap:16px;margin:14px 0 10px}
+.mbh h2{font-size:44px;font-weight:800}
+.mbs{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px}
+.mbs div{background:var(--pan);border-radius:12px;padding:8px 14px}.mbs b{display:block;font:800 28px/1 "Barlow Condensed",sans-serif;color:var(--acc)}.mbs span{font-size:14px;color:var(--mut)}
+#membres h2.sec{font-size:30px;margin:28px 0 12px}
+.lnk{all:unset;cursor:pointer;color:var(--acc);font-weight:700;text-decoration:underline;text-underline-offset:3px}.lnk:focus-visible{outline:3px solid var(--acc)}
+</style>
+<section id="membres" class="wrap" hidden>
+ <div id="mbList"><h2 style="font-size:36px;margin-bottom:14px">Les membres</h2><div class="mbg" id="mbGrid"></div></div>
+ <div id="mbPage" hidden>
+  <button id="mbBack">← Tous les membres</button>
+  <div class="mbh"><span class="av" id="mbAv"></span><h2 id="mbNom"></h2></div>
+  <div class="mbs" id="mbStats"></div>
+  <h2 class="sec">Séances créées</h2><div class="grid" id="mbCrees"></div>
+  <h2 class="sec">Séances favorites</h2><div class="grid" id="mbFavs"></div>
+ </div>
+</section>
+
 <section id="moi" class="wrap" hidden>
  <div class="me"><div><h2 id="meNom" style="font-size:40px"></h2><span class="by">Membre</span></div><button id="meOut">Se déconnecter</button></div>
  <span class="blab" style="margin-top:12px">Mon matériel (sert au filtre « Mon matériel »)</span>
